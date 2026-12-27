@@ -435,6 +435,29 @@ export interface Database {
         };
         Relationships: [];
       };
+      staff_attendance: {
+        Row: {
+          id: string;
+          staff_id: string;
+          date: string;
+          status: "present" | "absent" | "half_day" | "leave";
+          marked_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          staff_id: string;
+          date: string;
+          status: "present" | "absent" | "half_day" | "leave";
+          marked_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          status?: "present" | "absent" | "half_day" | "leave";
+          marked_by?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
