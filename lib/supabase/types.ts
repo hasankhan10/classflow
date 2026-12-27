@@ -417,6 +417,8 @@ export interface Database {
           title: string;
           body: string;
           category: "general" | "holiday" | "exam" | "ptm";
+          attachment_url: string | null;
+          attachment_name: string | null;
           created_by: string | null;
           created_at: string;
         };
@@ -425,6 +427,8 @@ export interface Database {
           title: string;
           body: string;
           category?: "general" | "holiday" | "exam" | "ptm";
+          attachment_url?: string | null;
+          attachment_name?: string | null;
           created_by?: string | null;
           created_at?: string;
         };
@@ -432,6 +436,8 @@ export interface Database {
           title?: string;
           body?: string;
           category?: "general" | "holiday" | "exam" | "ptm";
+          attachment_url?: string | null;
+          attachment_name?: string | null;
         };
         Relationships: [];
       };

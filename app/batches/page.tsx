@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
   Dialog,
   DialogContent,
@@ -94,6 +95,8 @@ export default function BatchesPage() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const [name, setName] = React.useState("");
   const [selectedDays, setSelectedDays] = React.useState<string[]>(["Mon", "Tue", "Wed", "Thu", "Fri"]);
@@ -209,15 +212,20 @@ export default function BatchesPage() {
     }
   };
 
-  const handleDelete = async (id: string, batchName: string) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.from("learning_groups").delete().eq("id", id);
+      const { error } = await supabase.from("learning_groups").delete().eq("id", deleteTarget.id);
       if (error) throw error;
-      setBatches((prev) => prev.filter((b) => b.id !== id));
-      toast.success(`${batchName} deleted`);
+      setBatches((prev) => prev.filter((b) => b.id !== deleteTarget.id));
+      toast.success(`${deleteTarget.name} deleted`);
+      setDeleteTarget(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete batch");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -337,7 +345,7 @@ export default function BatchesPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(batch.id, batch.name)}
+                      onClick={() => setDeleteTarget({ id: batch.id, name: batch.name })}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-destructive cursor-pointer touch-manipulation"
                       aria-label={`Delete ${batch.name}`}
                     >
@@ -490,6 +498,15 @@ export default function BatchesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title={`Delete ${terminology.batch}`}
+        itemName={deleteTarget?.name}
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

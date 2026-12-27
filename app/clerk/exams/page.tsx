@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
   Dialog,
   DialogContent,
@@ -57,6 +58,8 @@ export default function ClerkExamsPage() {
   const [loading, setLoading] = React.useState(isLive);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const [title, setTitle] = React.useState("");
   const [groupId, setGroupId] = React.useState("");
@@ -123,19 +126,24 @@ export default function ClerkExamsPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
       const res = await fetch("/api/clerk/exams", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id: deleteTarget.id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not delete exam");
-      setExams((prev) => prev.filter((item) => item.id !== id));
-      toast.success(`${name} deleted`);
+      setExams((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      toast.success(`${deleteTarget.name} deleted`);
+      setDeleteTarget(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete exam");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -217,7 +225,7 @@ export default function ClerkExamsPage() {
                     <TableCell className="text-right">
                       <button
                         type="button"
-                        onClick={() => handleDelete(exam.id, exam.title)}
+                        onClick={() => setDeleteTarget({ id: exam.id, name: exam.title })}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-destructive cursor-pointer touch-manipulation"
                         aria-label={`Delete ${exam.title}`}
                       >
@@ -305,6 +313,15 @@ export default function ClerkExamsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title={`Delete ${terminology.test}`}
+        itemName={deleteTarget?.name}
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

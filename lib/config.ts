@@ -227,7 +227,8 @@ export type NavIconKey =
   | "tests"
   | "enquiries"
   | "faculty"
-  | "settings";
+  | "settings"
+  | "assistant";
 
 export interface NavItem {
   id: string;
@@ -255,6 +256,14 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         group: "core",
         roles: ["admin"],
         mobilePrimary: true,
+      },
+      {
+        id: "admin-assistant",
+        href: "/assistant",
+        label: "AI Assistant",
+        icon: "assistant",
+        group: "core",
+        roles: ["admin"],
       },
       {
         id: "admin-students",
@@ -312,6 +321,14 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         href: "/staff-attendance",
         label: "Staff Attendance",
         icon: "faculty",
+        group: "operations",
+        roles: ["admin"],
+      },
+      {
+        id: "admin-notices",
+        href: "/admin/notices",
+        label: "Notice Board",
+        icon: "enquiries",
         group: "operations",
         roles: ["admin"],
       },
@@ -408,6 +425,14 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         group: "core",
         roles: ["clerk"],
         mobilePrimary: true,
+      },
+      {
+        id: "clerk-assistant",
+        href: "/assistant",
+        label: "AI Assistant",
+        icon: "assistant",
+        group: "core",
+        roles: ["clerk"],
       },
       {
         id: "clerk-fees",

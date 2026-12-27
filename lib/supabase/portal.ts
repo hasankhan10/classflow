@@ -102,6 +102,8 @@ export interface PortalPayload {
     title: string;
     body: string;
     category: "general" | "holiday" | "exam" | "ptm";
+    attachmentUrl: string | null;
+    attachmentName: string | null;
     createdAt: string;
   }>;
 }
@@ -483,7 +485,7 @@ export async function loadPortalByToken(
 
   const { data: noticeData } = await admin
     .from("notices")
-    .select("id, title, body, category, created_at")
+    .select("id, title, body, category, attachment_url, attachment_name, created_at")
     .order("created_at", { ascending: false })
     .limit(20);
 
@@ -492,6 +494,8 @@ export async function loadPortalByToken(
     title: n.title,
     body: n.body,
     category: n.category,
+    attachmentUrl: n.attachment_url,
+    attachmentName: n.attachment_name,
     createdAt: n.created_at,
   }));
 

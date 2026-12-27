@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
   Dialog,
   DialogContent,
@@ -99,6 +100,12 @@ export default function RoutinesPage() {
   const [endTime, setEndTime] = React.useState("10:00");
   const [room, setRoom] = React.useState("");
   const [savingRoutine, setSavingRoutine] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<{
+    kind: "subject" | "routine";
+    id: string;
+    label: string;
+  } | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
     if (!isLive) return;
@@ -222,19 +229,25 @@ export default function RoutinesPage() {
     }
   };
 
-  const handleDelete = async (kind: "subject" | "routine", id: string, label: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
       const res = await fetch("/api/routines", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, id }),
+        body: JSON.stringify({ kind: deleteTarget.kind, id: deleteTarget.id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not delete");
-      toast.success(`${label} deleted`);
+      toast.success(`${deleteTarget.label} deleted`);
+      if (deleteTarget.kind === "routine") setDialogOpen(false);
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -487,7 +500,9 @@ export default function RoutinesPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleDelete("subject", s.id, s.name)}
+                      onClick={() =>
+                        setDeleteTarget({ kind: "subject", id: s.id, label: s.name })
+                      }
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-red-500/10 hover:text-destructive cursor-pointer touch-manipulation"
                       aria-label={`Delete ${s.name}`}
                     >
@@ -615,14 +630,13 @@ export default function RoutinesPage() {
                 <Button
                   type="button"
                   variant="destructive"
-                  onClick={async () => {
-                    await handleDelete(
-                      "routine",
-                      editingId,
-                      subjectMap.get(subjectId) ?? "Period"
-                    );
-                    setDialogOpen(false);
-                  }}
+                  onClick={() =>
+                    setDeleteTarget({
+                      kind: "routine",
+                      id: editingId,
+                      label: subjectMap.get(subjectId) ?? "Period",
+                    })
+                  }
                 >
                   <Trash2 className="h-4 w-4" />
                   Clear Slot
@@ -646,6 +660,15 @@ export default function RoutinesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title={deleteTarget?.kind === "subject" ? "Delete Subject" : "Delete Period"}
+        itemName={deleteTarget?.label}
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

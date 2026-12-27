@@ -8,6 +8,7 @@ import {
   UserPlus,
   GraduationCap,
   Settings,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import type { NavIconKey } from "@/lib/config";
@@ -22,4 +23,5 @@ export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
   enquiries: UserPlus,
   faculty: GraduationCap,
   settings: Settings,
+  assistant: Sparkles,
 };

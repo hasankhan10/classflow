@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
   Dialog,
   DialogContent,
@@ -59,6 +60,8 @@ export default function EnquiriesPage() {
   const [loading, setLoading] = React.useState(isLive);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const [studentName, setStudentName] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -139,15 +142,20 @@ export default function EnquiriesPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.from("enquiries").delete().eq("id", id);
+      const { error } = await supabase.from("enquiries").delete().eq("id", deleteTarget.id);
       if (error) throw error;
-      setEnquiries((prev) => prev.filter((e) => e.id !== id));
-      toast.success(`${name} deleted`);
+      setEnquiries((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+      toast.success(`${deleteTarget.name} deleted`);
+      setDeleteTarget(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete enquiry");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -261,7 +269,7 @@ export default function EnquiriesPage() {
                   </Select>
                   <button
                     type="button"
-                    onClick={() => handleDelete(lead.id, lead.student_name)}
+                    onClick={() => setDeleteTarget({ id: lead.id, name: lead.student_name })}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-destructive cursor-pointer touch-manipulation"
                     aria-label={`Delete ${lead.student_name}`}
                   >
@@ -353,6 +361,15 @@ export default function EnquiriesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title={`Delete ${terminology.enquiry}`}
+        itemName={deleteTarget?.name}
+        loading={deleting}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Megaphone } from "lucide-react";
+import { FileText, Megaphone } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,8 @@ interface NoticeRow {
   title: string;
   body: string;
   category: NoticeCategory;
+  attachment_url: string | null;
+  attachment_name: string | null;
   created_at: string;
 }
 
@@ -84,6 +86,19 @@ export default function TeacherNoticesPage() {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {n.body}
                 </p>
+                {n.attachment_url && (
+                  <a
+                    href={n.attachment_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-brand shrink-0" />
+                    <span className="max-w-[220px] truncate">
+                      {n.attachment_name || "View Notice PDF"}
+                    </span>
+                  </a>
+                )}
                 <div className="text-[10px] text-muted-foreground tabular-nums">
                   {n.created_at.slice(0, 10)}
                 </div>

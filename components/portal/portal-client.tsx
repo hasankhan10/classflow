@@ -10,6 +10,7 @@ import {
   Clock,
   Download,
   FileSpreadsheet,
+  FileText,
   IndianRupee,
   Megaphone,
   Moon,
@@ -629,6 +630,19 @@ export function PortalClient({ data }: { data: PortalPayload }) {
                         <p className="text-xs text-muted-foreground leading-relaxed">
                           {n.body}
                         </p>
+                        {n.attachmentUrl && (
+                          <a
+                            href={n.attachmentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-brand shrink-0" />
+                            <span className="max-w-[220px] truncate">
+                              {n.attachmentName || "View Notice PDF"}
+                            </span>
+                          </a>
+                        )}
                         <div className="text-[10px] text-muted-foreground tabular-nums">
                           {n.createdAt.slice(0, 10)}
                         </div>
