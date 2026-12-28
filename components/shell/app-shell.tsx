@@ -28,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const [refreshKey, setRefreshKey] = React.useState(0);
 
   if (
     pathname === "/" ||
@@ -69,10 +70,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TopHeader
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
+          onRefresh={() => setRefreshKey((k) => k + 1)}
         />
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 pb-24 sm:px-4 md:px-6 md:py-6 md:pb-8 lg:px-8">
-          <div className="mx-auto w-full max-w-[1360px]">{children}</div>
+          <div key={refreshKey} className="mx-auto w-full max-w-[1360px]">
+            {children}
+          </div>
         </main>
       </div>
 

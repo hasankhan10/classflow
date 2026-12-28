@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  RefreshCw,
   Search,
   Settings,
   Sun,
@@ -43,6 +44,7 @@ import { toast } from "@/components/ui/sonner";
 interface TopHeaderProps {
   onOpenMobileMenu: () => void;
   onOpenSearch: () => void;
+  onRefresh: () => void;
 }
 
 const MODE_ICONS: Record<InstituteMode, typeof GraduationCap> = {
@@ -51,10 +53,11 @@ const MODE_ICONS: Record<InstituteMode, typeof GraduationCap> = {
   tuition: Home,
 };
 
-export function TopHeader({ onOpenMobileMenu, onOpenSearch }: TopHeaderProps) {
+export function TopHeader({ onOpenMobileMenu, onOpenSearch, onRefresh }: TopHeaderProps) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { config, role, setMode, setRole } = useInstituteConfig();
+  const [refreshing, setRefreshing] = React.useState(false);
   const mounted = React.useSyncExternalStore(
     () => () => {},
     () => true,
@@ -211,6 +214,24 @@ export function TopHeader({ onOpenMobileMenu, onOpenSearch }: TopHeaderProps) {
             })}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Refresh database data */}
+        <button
+          type="button"
+          onClick={() => {
+            if (refreshing) return;
+            setRefreshing(true);
+            onRefresh();
+            router.refresh();
+            toast.success("Data refreshed");
+            window.setTimeout(() => setRefreshing(false), 600);
+          }}
+          className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer touch-manipulation"
+          aria-label="Refresh data"
+          title="Refresh data"
+        >
+          <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+        </button>
 
         {/* Dark mode toggle */}
         <button
