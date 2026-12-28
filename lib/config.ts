@@ -524,14 +524,6 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         group: "operations",
         roles: ["clerk"],
       },
-      {
-        id: "clerk-staff-attendance",
-        href: "/staff-attendance",
-        label: "Staff Attendance",
-        icon: "faculty",
-        group: "operations",
-        roles: ["clerk"],
-      },
     ];
   }
 

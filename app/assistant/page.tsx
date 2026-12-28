@@ -124,6 +124,7 @@ export default function AiAssistantPage() {
   const streamRef = React.useRef<MediaStream | null>(null);
   const liveChunksRef = React.useRef<Blob[]>([]);
   const liveBusyRef = React.useRef(false);
+  const liveSessionRef = React.useRef(0);
   const baseInputRef = React.useRef("");
 
   React.useEffect(() => {
@@ -136,13 +137,16 @@ export default function AiAssistantPage() {
   const stopAndTranscribe = (autoSend: boolean) => {
     const rec = recorderRef.current;
     if (!rec) return;
+    // Invalidate any in-flight live preview request so it can NEVER overwrite input after Stop/Send
+    liveSessionRef.current += 1;
+    recorderRef.current = null;
     setRecording(false);
     setTranscribing(true);
+    if (autoSend) setInput("");
     rec.stopRecording(async () => {
       try {
         const blob = rec.getBlob();
         rec.destroy();
-        recorderRef.current = null;
         streamRef.current?.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         liveChunksRef.current = [];
@@ -190,6 +194,7 @@ export default function AiAssistantPage() {
       baseInputRef.current = input;
       liveChunksRef.current = [];
       liveBusyRef.current = false;
+      const thisSession = (liveSessionRef.current += 1);
 
       const rec = new RecordRTC(stream, {
         type: "audio",
@@ -198,8 +203,9 @@ export default function AiAssistantPage() {
         timeSlice: 2200,
         ondataavailable: (chunk: Blob) => {
           if (!chunk || chunk.size === 0) return;
+          if (liveSessionRef.current !== thisSession || !recorderRef.current) return;
           liveChunksRef.current.push(chunk);
-          if (liveBusyRef.current || !recorderRef.current) return;
+          if (liveBusyRef.current) return;
           liveBusyRef.current = true;
           const partial = new Blob(liveChunksRef.current, { type: "audio/webm" });
           const fd = new FormData();
@@ -207,7 +213,13 @@ export default function AiAssistantPage() {
           fetch("/api/transcribe?mode=live", { method: "POST", body: fd })
             .then((r) => (r.ok ? r.json() : null))
             .then((data: { text?: string } | null) => {
-              if (!data?.text || !recorderRef.current) return;
+              if (
+                !data?.text ||
+                liveSessionRef.current !== thisSession ||
+                !recorderRef.current
+              ) {
+                return;
+              }
               const base = baseInputRef.current.trim();
               setInput([base, data.text.trim()].filter(Boolean).join(" "));
             })

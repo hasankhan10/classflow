@@ -27,6 +27,7 @@ export interface Database {
           upi_id: string | null;
           theme_color: string;
           mode: DbInstituteMode;
+          attendance_qr_token: string | null;
           modules: {
             parentPortal?: boolean;
             multiTeacher?: boolean;
@@ -46,6 +47,7 @@ export interface Database {
           upi_id?: string | null;
           theme_color?: string;
           mode?: DbInstituteMode;
+          attendance_qr_token?: string | null;
           modules?: {
             parentPortal?: boolean;
             multiTeacher?: boolean;
@@ -63,6 +65,7 @@ export interface Database {
           upi_id?: string | null;
           theme_color?: string;
           mode?: DbInstituteMode;
+          attendance_qr_token?: string | null;
           modules?: {
             parentPortal?: boolean;
             multiTeacher?: boolean;
@@ -447,6 +450,8 @@ export interface Database {
           staff_id: string;
           date: string;
           status: "present" | "absent" | "half_day" | "leave";
+          method: "qr" | "manual";
+          checked_in_at: string | null;
           marked_by: string | null;
           created_at: string;
         };
@@ -455,11 +460,15 @@ export interface Database {
           staff_id: string;
           date: string;
           status: "present" | "absent" | "half_day" | "leave";
+          method?: "qr" | "manual";
+          checked_in_at?: string | null;
           marked_by?: string | null;
           created_at?: string;
         };
         Update: {
           status?: "present" | "absent" | "half_day" | "leave";
+          method?: "qr" | "manual";
+          checked_in_at?: string | null;
           marked_by?: string | null;
         };
         Relationships: [];
