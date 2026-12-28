@@ -28,6 +28,9 @@ export interface Database {
           theme_color: string;
           mode: DbInstituteMode;
           attendance_qr_token: string | null;
+          open_time: string;
+          close_time: string;
+          is_open: boolean;
           modules: {
             parentPortal?: boolean;
             multiTeacher?: boolean;
@@ -48,6 +51,9 @@ export interface Database {
           theme_color?: string;
           mode?: DbInstituteMode;
           attendance_qr_token?: string | null;
+          open_time?: string;
+          close_time?: string;
+          is_open?: boolean;
           modules?: {
             parentPortal?: boolean;
             multiTeacher?: boolean;
@@ -66,6 +72,9 @@ export interface Database {
           theme_color?: string;
           mode?: DbInstituteMode;
           attendance_qr_token?: string | null;
+          open_time?: string;
+          close_time?: string;
+          is_open?: boolean;
           modules?: {
             parentPortal?: boolean;
             multiTeacher?: boolean;
@@ -449,7 +458,7 @@ export interface Database {
           id: string;
           staff_id: string;
           date: string;
-          status: "present" | "absent" | "half_day" | "leave";
+          status: "present" | "late" | "absent" | "half_day" | "leave";
           method: "qr" | "manual";
           checked_in_at: string | null;
           marked_by: string | null;
@@ -459,14 +468,14 @@ export interface Database {
           id?: string;
           staff_id: string;
           date: string;
-          status: "present" | "absent" | "half_day" | "leave";
+          status: "present" | "late" | "absent" | "half_day" | "leave";
           method?: "qr" | "manual";
           checked_in_at?: string | null;
           marked_by?: string | null;
           created_at?: string;
         };
         Update: {
-          status?: "present" | "absent" | "half_day" | "leave";
+          status?: "present" | "late" | "absent" | "half_day" | "leave";
           method?: "qr" | "manual";
           checked_in_at?: string | null;
           marked_by?: string | null;

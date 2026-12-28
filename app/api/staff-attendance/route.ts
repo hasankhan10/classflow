@@ -7,7 +7,14 @@ import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/supabase/en
 const overrideSchema = z.object({
   staff_id: z.string().uuid(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  status: z.enum(["present", "absent", "half_day", "leave"]),
+  status: z.enum(["present", "late", "absent", "half_day", "leave"]),
+});
+
+const patchSchema = z.object({
+  regenerateQr: z.boolean().optional(),
+  open_time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  close_time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  is_open: z.boolean().optional(),
 });
 
 async function requireAdmin() {
@@ -39,6 +46,9 @@ export async function GET(request: Request) {
       classMarkerIds: [],
       qrToken: null,
       instituteName: "ClassFlow Academy",
+      openTime: "09:00",
+      closeTime: "17:00",
+      isOpen: true,
     });
   }
 
@@ -77,7 +87,7 @@ export async function GET(request: Request) {
         .not("marked_by", "is", null),
       admin
         .from("settings")
-        .select("id, institute_name, attendance_qr_token")
+        .select("id, institute_name, attendance_qr_token, open_time, close_time, is_open")
         .limit(1)
         .maybeSingle(),
     ]);
@@ -107,10 +117,13 @@ export async function GET(request: Request) {
     classMarkerIds,
     qrToken,
     instituteName: settingsRes.data?.institute_name ?? "ClassFlow Academy",
+    openTime: settingsRes.data?.open_time ?? "09:00",
+    closeTime: settingsRes.data?.close_time ?? "17:00",
+    isOpen: settingsRes.data?.is_open ?? true,
   });
 }
 
-// Admin manual override (e.g., teacher present on campus without taking class)
+// Admin manual override
 export async function POST(request: Request) {
   if (!isSupabaseConfigured() || !isServiceRoleConfigured()) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
@@ -142,13 +155,19 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-// Regenerate permanent wall QR token (invalidates old printed poster)
-export async function PATCH() {
+// Update institute hours / open toggle OR regenerate wall QR token
+export async function PATCH(request: Request) {
   if (!isSupabaseConfigured() || !isServiceRoleConfigured()) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
   }
   const auth = await requireAdmin();
   if ("error" in auth) return auth.error;
+
+  const body = await request.json().catch(() => ({}));
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid settings update" }, { status: 400 });
+  }
 
   const admin = createAdminClient();
   const { data: settings } = await admin
@@ -161,14 +180,33 @@ export async function PATCH() {
     return NextResponse.json({ error: "Settings row missing" }, { status: 404 });
   }
 
-  const newToken = crypto.randomUUID();
+  const updatePayload: {
+    attendance_qr_token?: string;
+    open_time?: string;
+    close_time?: string;
+    is_open?: boolean;
+  } = {};
+
+  if (parsed.data.regenerateQr) {
+    updatePayload.attendance_qr_token = crypto.randomUUID();
+  }
+  if (parsed.data.open_time) updatePayload.open_time = parsed.data.open_time;
+  if (parsed.data.close_time) updatePayload.close_time = parsed.data.close_time;
+  if (typeof parsed.data.is_open === "boolean") updatePayload.is_open = parsed.data.is_open;
+
   const { error } = await admin
     .from("settings")
-    .update({ attendance_qr_token: newToken })
+    .update(updatePayload)
     .eq("id", settings.id);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
-  return NextResponse.json({ qrToken: newToken });
+
+  return NextResponse.json({
+    ok: true,
+    ...(updatePayload.attendance_qr_token
+      ? { qrToken: updatePayload.attendance_qr_token }
+      : {}),
+  });
 }

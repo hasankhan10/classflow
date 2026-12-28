@@ -411,6 +411,14 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         group: "operations",
         roles: ["teacher"],
       },
+      {
+        id: "teacher-self-attendance",
+        href: "/self-attendance",
+        label: "Self Attendance",
+        icon: "attendance",
+        group: "operations",
+        roles: ["teacher"],
+      },
     ];
   }
 
@@ -520,6 +528,14 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         id: "clerk-attendance",
         href: "/attendance",
         label: "Attendance",
+        icon: "attendance",
+        group: "operations",
+        roles: ["clerk"],
+      },
+      {
+        id: "clerk-self-attendance",
+        href: "/self-attendance",
+        label: "Self Attendance",
         icon: "attendance",
         group: "operations",
         roles: ["clerk"],

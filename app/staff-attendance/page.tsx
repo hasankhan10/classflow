@@ -20,6 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -32,7 +33,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/components/ui/sonner";
 
-type StaffStatus = "present" | "absent" | "half_day" | "leave";
+type StaffStatus = "present" | "late" | "absent" | "half_day" | "leave";
 
 interface StaffRow {
   id: string;
@@ -57,6 +58,11 @@ const STATUS_OPTIONS: Array<{
     key: "present",
     label: "Present",
     activeClass: "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  },
+  {
+    key: "late",
+    label: "Late",
+    activeClass: "border-orange-500/40 bg-orange-500/12 text-orange-700 dark:text-orange-400",
   },
   {
     key: "absent",
@@ -97,6 +103,10 @@ export default function StaffAttendancePage() {
   const [qrToken, setQrToken] = React.useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = React.useState<string>("");
   const [instituteName, setInstituteName] = React.useState("ClassFlow Academy");
+  const [openTime, setOpenTime] = React.useState("09:00");
+  const [closeTime, setCloseTime] = React.useState("17:00");
+  const [isOpen, setIsOpen] = React.useState(true);
+  const [savingHours, setSavingHours] = React.useState(false);
 
   const [loading, setLoading] = React.useState(isLive);
   const [savingId, setSavingId] = React.useState<string | null>(null);
@@ -115,6 +125,9 @@ export default function StaffAttendancePage() {
     setClassMarkerIds((data.classMarkerIds ?? []) as string[]);
     setQrToken(data.qrToken ?? null);
     if (data.instituteName) setInstituteName(data.instituteName);
+    if (data.openTime) setOpenTime(data.openTime);
+    if (data.closeTime) setCloseTime(data.closeTime);
+    if (typeof data.isOpen === "boolean") setIsOpen(data.isOpen);
   }, [isLive, date, month]);
 
   React.useEffect(() => {
@@ -183,10 +196,36 @@ export default function StaffAttendancePage() {
     }
   };
 
+  const handleSaveHours = async () => {
+    setSavingHours(true);
+    try {
+      const res = await fetch("/api/staff-attendance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          open_time: openTime,
+          close_time: closeTime,
+          is_open: isOpen,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not update institute hours");
+      toast.success("Institute hours updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update institute hours");
+    } finally {
+      setSavingHours(false);
+    }
+  };
+
   const handleRegenerateQr = async () => {
     setRegenerating(true);
     try {
-      const res = await fetch("/api/staff-attendance", { method: "PATCH" });
+      const res = await fetch("/api/staff-attendance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ regenerateQr: true }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not regenerate QR");
       setQrToken(data.qrToken);
@@ -203,16 +242,18 @@ export default function StaffAttendancePage() {
     return staff.map((s) => {
       const rows = monthlyRows.filter((r) => r.staff_id === s.id);
       const present = rows.filter((r) => r.status === "present").length;
+      const late = rows.filter((r) => r.status === "late").length;
       const halfDay = rows.filter((r) => r.status === "half_day").length;
       const absent = rows.filter((r) => r.status === "absent").length;
       const leave = rows.filter((r) => r.status === "leave").length;
       return {
         staff: s,
         present,
+        late,
         halfDay,
         absent,
         leave,
-        effectiveDays: present + halfDay * 0.5,
+        effectiveDays: present + late + halfDay * 0.5,
       };
     });
   }, [staff, monthlyRows]);
@@ -271,7 +312,7 @@ export default function StaffAttendancePage() {
                 const qrWithoutClass =
                   member.role === "teacher" &&
                   rec?.method === "qr" &&
-                  rec.status === "present" &&
+                  (rec.status === "present" || rec.status === "late") &&
                   !tookClass;
 
                 return (
@@ -320,7 +361,7 @@ export default function StaffAttendancePage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5 sm:flex sm:shrink-0">
+                      <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:shrink-0">
                         {STATUS_OPTIONS.map((opt) => {
                           const active = rec?.status === opt.key;
                           return (
@@ -353,7 +394,58 @@ export default function StaffAttendancePage() {
           )}
         </TabsContent>
 
-        <TabsContent value="qr" className="mt-4">
+        <TabsContent value="qr" className="mt-4 space-y-5">
+          <Card className="mx-auto max-w-xl print:hidden">
+            <CardContent className="p-4 space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-semibold text-foreground">
+                    Institute Hours & Check-In Gate
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Staff can scan Self Attendance only when open. Check-ins more than 3 hours after opening time are automatically marked Late.
+                  </p>
+                </div>
+                <Switch
+                  checked={isOpen}
+                  onCheckedChange={setIsOpen}
+                  aria-label="Institute open for attendance"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Open Time (IST)
+                  </label>
+                  <Input
+                    type="time"
+                    value={openTime}
+                    onChange={(e) => setOpenTime(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Close Time (IST)
+                  </label>
+                  <Input
+                    type="time"
+                    value={closeTime}
+                    onChange={(e) => setCloseTime(e.target.value)}
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  onClick={handleSaveHours}
+                  disabled={savingHours}
+                  className="h-9"
+                >
+                  {savingHours && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Save Hours
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="flex flex-col items-center gap-4">
             <div
               id="staff-qr-print-area"
@@ -436,6 +528,7 @@ export default function StaffAttendancePage() {
                     <TableHead>Staff Member</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead className="text-right">Present</TableHead>
+                    <TableHead className="text-right">Late</TableHead>
                     <TableHead className="text-right">Half-day</TableHead>
                     <TableHead className="text-right">Absent</TableHead>
                     <TableHead className="text-right">Leave</TableHead>
@@ -460,6 +553,9 @@ export default function StaffAttendancePage() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">
                         {row.present}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-orange-600 dark:text-orange-400 font-medium">
+                        {row.late}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-amber-600 dark:text-amber-400">
                         {row.halfDay}

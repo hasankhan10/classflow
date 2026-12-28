@@ -91,7 +91,7 @@ function CheckInContent() {
                   {details.name} • {details.instituteName}
                 </p>
                 <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 tabular-nums pt-1">
-                  Present • {details.date} at {details.time}
+                  Recorded • {details.date} at {details.time}
                 </p>
               </div>
               <Button asChild className="w-full">
