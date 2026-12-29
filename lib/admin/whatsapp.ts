@@ -123,3 +123,27 @@ export function buildWhatsAppDueReminderUrl(params: {
   const phone = normalizeIndianPhone(params.phone);
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
+
+export function buildWhatsAppAbsentAlertUrl(params: {
+  phone: string;
+  instituteName: string;
+  studentName: string;
+  guardianName?: string;
+  groupName?: string;
+  date: string;
+}): string {
+  const greeting = params.guardianName
+    ? `Dear ${params.guardianName},`
+    : `Hello,`;
+
+  const message = [
+    greeting,
+    ``,
+    `This is to inform you from *${params.instituteName}* that *${params.studentName}*${params.groupName ? ` (${params.groupName})` : ""} was marked *ABSENT* on *${params.date}*.`,
+    ``,
+    `If this was unexpected, please contact the institute office. Thank you!`,
+  ].join("\n");
+
+  const phone = normalizeIndianPhone(params.phone);
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}

@@ -325,6 +325,14 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         roles: ["admin"],
       },
       {
+        id: "admin-payroll",
+        href: "/payroll",
+        label: "Staff Payroll",
+        icon: "fees",
+        group: "operations",
+        roles: ["admin"],
+      },
+      {
         id: "admin-notices",
         href: "/admin/notices",
         label: "Notice Board",

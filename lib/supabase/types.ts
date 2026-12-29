@@ -94,6 +94,7 @@ export interface Database {
           phone: string | null;
           role: DbUserRole;
           is_active: boolean;
+          monthly_salary: number;
           created_at: string;
         };
         Insert: {
@@ -103,6 +104,7 @@ export interface Database {
           phone?: string | null;
           role?: DbUserRole;
           is_active?: boolean;
+          monthly_salary?: number;
           created_at?: string;
         };
         Update: {
@@ -111,6 +113,7 @@ export interface Database {
           phone?: string | null;
           role?: DbUserRole;
           is_active?: boolean;
+          monthly_salary?: number;
         };
         Relationships: [];
       };
@@ -479,6 +482,66 @@ export interface Database {
           method?: "qr" | "manual";
           checked_in_at?: string | null;
           marked_by?: string | null;
+        };
+        Relationships: [];
+      };
+      staff_payroll: {
+        Row: {
+          id: string;
+          staff_id: string;
+          month: string;
+          base_salary: number;
+          present_days: number;
+          late_days: number;
+          half_days: number;
+          absent_days: number;
+          leave_days: number;
+          bonus: number;
+          deduction: number;
+          net_pay: number;
+          status: "paid";
+          payment_mode: DbPaymentMode;
+          paid_at: string;
+          paid_by: string | null;
+          expense_id: string | null;
+          notes: string | null;
+        };
+        Insert: {
+          id?: string;
+          staff_id: string;
+          month: string;
+          base_salary?: number;
+          present_days?: number;
+          late_days?: number;
+          half_days?: number;
+          absent_days?: number;
+          leave_days?: number;
+          bonus?: number;
+          deduction?: number;
+          net_pay?: number;
+          status?: "paid";
+          payment_mode?: DbPaymentMode;
+          paid_at?: string;
+          paid_by?: string | null;
+          expense_id?: string | null;
+          notes?: string | null;
+        };
+        Update: {
+          base_salary?: number;
+          present_days?: number;
+          late_days?: number;
+          half_days?: number;
+          absent_days?: number;
+          leave_days?: number;
+          bonus?: number;
+          deduction?: number;
+          net_pay?: number;
+          status?: "paid";
+          payment_mode?: DbPaymentMode;
+          paid_at?: string;
+          paid_by?: string | null;
+          expense_id?: string | null;
+          notes?: string | null;
         };
         Relationships: [];
       };

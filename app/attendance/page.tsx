@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { CalendarCheck2, X } from "lucide-react";
+import { CalendarCheck2, MessageCircle, X } from "lucide-react";
 import { useInstituteConfig } from "@/components/providers/institute-provider";
+import { buildWhatsAppAbsentAlertUrl } from "@/lib/admin/whatsapp";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
@@ -36,10 +37,17 @@ type AttendanceRow = {
   status: "present" | "absent" | "late";
 };
 type GroupOption = { id: string; name: string };
-type StudentOption = { id: string; full_name: string; admission_no: string | null };
+type StudentOption = {
+  id: string;
+  full_name: string;
+  admission_no: string | null;
+  phone: string | null;
+  guardian_name: string | null;
+  guardian_phone: string | null;
+};
 
 export default function AttendanceOverviewPage() {
-  const { terminology } = useInstituteConfig();
+  const { config, terminology } = useInstituteConfig();
   const isLive = isSupabaseConfigured();
 
   const [records, setRecords] = React.useState<AttendanceRow[]>([]);
@@ -179,11 +187,24 @@ export default function AttendanceOverviewPage() {
                 <TableHead className="hidden sm:table-cell">{terminology.batch}</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead className="text-right">Status</TableHead>
+                <TableHead className="text-right">Parent Alert</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {records.map((rec) => {
                 const s = studentMap.get(rec.student_id);
+                const parentPhone = s?.guardian_phone || s?.phone || "";
+                const waUrl =
+                  rec.status === "absent" && parentPhone
+                    ? buildWhatsAppAbsentAlertUrl({
+                        phone: parentPhone,
+                        instituteName: config.name,
+                        studentName: s?.full_name ?? "Student",
+                        guardianName: s?.guardian_name ?? undefined,
+                        groupName: groupMap.get(rec.group_id),
+                        date: rec.date,
+                      })
+                    : "";
                 return (
                   <TableRow key={rec.id}>
                     <TableCell>
@@ -213,6 +234,20 @@ export default function AttendanceOverviewPage() {
                       >
                         {rec.status}
                       </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {waUrl ? (
+                        <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]" asChild>
+                          <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                            <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                            WhatsApp
+                          </a>
+                        </Button>
+                      ) : rec.status === "absent" ? (
+                        <span className="text-[11px] text-muted-foreground">No phone</span>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

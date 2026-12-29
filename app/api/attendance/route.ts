@@ -47,7 +47,7 @@ export async function GET(request: Request) {
   const [attRes, groupsRes, studentsRes] = await Promise.all([
     attQuery,
     admin.from("learning_groups").select("id, name").order("name"),
-    admin.from("students").select("id, full_name, admission_no"),
+    admin.from("students").select("id, full_name, admission_no, phone, guardian_name, guardian_phone"),
   ]);
 
   if (attRes.error) {

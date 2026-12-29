@@ -8,11 +8,13 @@ import {
   Check,
   CheckCheck,
   Loader2,
+  MessageCircle,
   Table2,
   Users,
 } from "lucide-react";
 import { useInstituteConfig } from "@/components/providers/institute-provider";
 import { useTeacherData } from "@/components/providers/teacher-data-provider";
+import { buildWhatsAppAbsentAlertUrl } from "@/lib/admin/whatsapp";
 import type { DbAttendanceStatus } from "@/lib/supabase/types";
 import { cn, getInitials } from "@/lib/utils";
 import { PageHeader } from "@/components/shell/page-header";
@@ -34,7 +36,7 @@ import { toast } from "@/components/ui/sonner";
 
 function TeacherAttendanceContent() {
   const searchParams = useSearchParams();
-  const { terminology } = useInstituteConfig();
+  const { config, terminology } = useInstituteConfig();
   const {
     defaultToday,
     groups,
@@ -214,6 +216,18 @@ function TeacherAttendanceContent() {
         <div className="space-y-2.5">
           {groupStudents.map((student) => {
             const status = effectiveStatuses[student.id] ?? "present";
+            const parentPhone = student.guardianPhone || student.phone;
+            const waUrl =
+              status === "absent" && parentPhone
+                ? buildWhatsAppAbsentAlertUrl({
+                    phone: parentPhone,
+                    instituteName: config.name,
+                    studentName: student.fullName,
+                    guardianName: student.guardianName || undefined,
+                    groupName: groups.find((g) => g.id === activeGroupId)?.name,
+                    date,
+                  })
+                : "";
             return (
               <Card
                 key={student.id}
@@ -254,40 +268,55 @@ function TeacherAttendanceContent() {
                   </div>
 
                   {/* Large thumb-friendly P / L / A pills */}
-                  <div className="grid grid-cols-3 gap-2 w-full sm:w-auto">
-                    {(
-                      [
-                        { key: "present", label: "Present" },
-                        { key: "late", label: "Late" },
-                        { key: "absent", label: "Absent" },
-                      ] as const
-                    ).map((opt) => {
-                      const active = status === opt.key;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => setStudentStatus(student.id, opt.key)}
-                          className={cn(
-                            "inline-flex h-11 sm:w-[96px] items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer active:scale-[0.97]",
-                            active &&
-                              opt.key === "present" &&
-                              "border-emerald-600 bg-emerald-600 text-white shadow-xs",
-                            active &&
-                              opt.key === "late" &&
-                              "border-amber-500 bg-amber-500 text-white shadow-xs",
-                            active &&
-                              opt.key === "absent" &&
-                              "border-red-600 bg-red-600 text-white shadow-xs",
-                            !active &&
-                              "border-border bg-surface text-muted-foreground hover:bg-muted hover:text-foreground"
-                          )}
-                        >
-                          {active && <Check className="h-3.5 w-3.5" />}
-                          {opt.label}
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="grid grid-cols-3 gap-2 w-full sm:w-auto">
+                      {(
+                        [
+                          { key: "present", label: "Present" },
+                          { key: "late", label: "Late" },
+                          { key: "absent", label: "Absent" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = status === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setStudentStatus(student.id, opt.key)}
+                            className={cn(
+                              "inline-flex h-11 sm:w-[96px] items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer active:scale-[0.97]",
+                              active &&
+                                opt.key === "present" &&
+                                "border-emerald-600 bg-emerald-600 text-white shadow-xs",
+                              active &&
+                                opt.key === "late" &&
+                                "border-amber-500 bg-amber-500 text-white shadow-xs",
+                              active &&
+                                opt.key === "absent" &&
+                                "border-red-600 bg-red-600 text-white shadow-xs",
+                              !active &&
+                                "border-border bg-surface text-muted-foreground hover:bg-muted hover:text-foreground"
+                            )}
+                          >
+                            {active && <Check className="h-3.5 w-3.5" />}
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {waUrl && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-10 sm:h-11 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
+                        asChild
+                      >
+                        <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Alert Parent
+                        </a>
+                      </Button>
+                    )}
                   </div>
                 </div>
               </Card>

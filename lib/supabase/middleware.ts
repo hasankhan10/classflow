@@ -28,8 +28,8 @@ const ROLE_HOME: Record<DbUserRole, string> = {
  */
 const RESTRICTED_PREFIXES: Record<DbUserRole, string[]> = {
   admin: [],
-  teacher: ["/admin", "/clerk", "/fees", "/enquiries", "/faculty", "/settings", "/assistant", "/staff-attendance"],
-  clerk: ["/admin", "/teacher", "/settings", "/staff-attendance"],
+  teacher: ["/admin", "/clerk", "/fees", "/enquiries", "/faculty", "/settings", "/assistant", "/staff-attendance", "/payroll"],
+  clerk: ["/admin", "/teacher", "/settings", "/staff-attendance", "/payroll"],
 };
 
 function isPublicPath(pathname: string): boolean {
