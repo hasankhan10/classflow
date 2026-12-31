@@ -53,6 +53,7 @@ export default function AttendanceOverviewPage() {
   const [records, setRecords] = React.useState<AttendanceRow[]>([]);
   const [groups, setGroups] = React.useState<GroupOption[]>([]);
   const [students, setStudents] = React.useState<StudentOption[]>([]);
+  const [ranks, setRanks] = React.useState<Record<string, number>>({});
   const [groupId, setGroupId] = React.useState("all");
   const [date, setDate] = React.useState("");
   const [loading, setLoading] = React.useState(isLive);
@@ -75,6 +76,7 @@ export default function AttendanceOverviewPage() {
         setRecords((data.records ?? []) as AttendanceRow[]);
         setGroups((data.groups ?? []) as GroupOption[]);
         setStudents((data.students ?? []) as StudentOption[]);
+        setRanks((data.ranks ?? {}) as Record<string, number>);
       })
       .catch(() => toast.error("Could not load attendance"))
       .finally(() => {
@@ -93,6 +95,20 @@ export default function AttendanceOverviewPage() {
     () => new Map(students.map((s) => [s.id, s])),
     [students]
   );
+
+  // Sort records by date desc, batch, then Final Exam Rank asc (unranked last)
+  const sortedRecords = React.useMemo(() => {
+    return [...records].sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      if (a.group_id !== b.group_id) return a.group_id.localeCompare(b.group_id);
+      const ra = ranks[`${a.group_id}:${a.student_id}`] ?? Number.MAX_SAFE_INTEGER;
+      const rb = ranks[`${b.group_id}:${b.student_id}`] ?? Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return (studentMap.get(a.student_id)?.full_name ?? "").localeCompare(
+        studentMap.get(b.student_id)?.full_name ?? ""
+      );
+    });
+  }, [records, ranks, studentMap]);
 
   const stats = React.useMemo(() => {
     const present = records.filter((r) => r.status === "present").length;
@@ -183,6 +199,7 @@ export default function AttendanceOverviewPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-16">Rank</TableHead>
                 <TableHead>{terminology.student}</TableHead>
                 <TableHead className="hidden sm:table-cell">{terminology.batch}</TableHead>
                 <TableHead>Date</TableHead>
@@ -191,8 +208,9 @@ export default function AttendanceOverviewPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {records.map((rec) => {
+              {sortedRecords.map((rec) => {
                 const s = studentMap.get(rec.student_id);
+                const rank = ranks[`${rec.group_id}:${rec.student_id}`];
                 const parentPhone = s?.guardian_phone || s?.phone || "";
                 const waUrl =
                   rec.status === "absent" && parentPhone
@@ -207,6 +225,15 @@ export default function AttendanceOverviewPage() {
                     : "";
                 return (
                   <TableRow key={rec.id}>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {rank ? (
+                        <Badge variant="outline" className="text-[10px] font-bold">
+                          #{rank}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <div className="text-xs font-medium text-foreground">
                         {s?.full_name ?? "Student"}

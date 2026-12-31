@@ -106,6 +106,28 @@ export interface PortalPayload {
     attachmentName: string | null;
     createdAt: string;
   }>;
+  marksheets: Array<{
+    id: string;
+    groupId: string;
+    groupName: string;
+    session: string;
+    term: "term1" | "term2" | "term3" | "final";
+    entries: Array<{
+      subject: string;
+      maxMarks: number;
+      obtained: number;
+      term1?: number;
+      term2?: number;
+      term3?: number;
+    }>;
+    totalObtained: number;
+    totalMax: number;
+    percentage: number;
+    grade: string;
+    rank: number | null;
+    remarks: string | null;
+    updatedAt: string;
+  }>;
 }
 
 export async function loadPortalByToken(
@@ -275,6 +297,7 @@ export async function loadPortalByToken(
         ],
         routines: [],
         notices: [],
+        marksheets: [],
       },
     };
   }
@@ -499,6 +522,169 @@ export async function loadPortalByToken(
     createdAt: n.created_at,
   }));
 
+  // Load saved term marksheets (graceful if migration 010 isn't applied yet)
+  const marksheets: PortalPayload["marksheets"] = [];
+  if (groupIds.length > 0) {
+    const { data: msAll, error: msErr } = await admin
+      .from("marksheets")
+      .select(
+        "id, student_id, group_id, session, term, entries, total_obtained, total_max, percentage, grade, remarks, updated_at"
+      )
+      .in("group_id", groupIds);
+
+    if (!msErr && msAll && msAll.length > 0) {
+      const rankOf = (
+        rows: Array<{ student_id: string; total: number; pct: number }>,
+        targetId: string
+      ): number | null => {
+        const sorted = [...rows].sort(
+          (a, b) => b.total - a.total || b.pct - a.pct
+        );
+        let prevTotal = -1;
+        let prevPct = -1;
+        let rank = 0;
+        for (let i = 0; i < sorted.length; i++) {
+          if (sorted[i].total !== prevTotal || sorted[i].pct !== prevPct) {
+            rank = i + 1;
+            prevTotal = sorted[i].total;
+            prevPct = sorted[i].pct;
+          }
+          if (sorted[i].student_id === targetId) return rank;
+        }
+        return null;
+      };
+
+      const gradeOf = (pct: number) =>
+        pct >= 91 ? "A1" : pct >= 81 ? "A2" : pct >= 71 ? "B1" : pct >= 61 ? "B2" : pct >= 51 ? "C1" : pct >= 41 ? "C2" : pct >= 33 ? "D" : "E";
+
+      const termOrder: Record<string, number> = { term1: 1, term2: 2, term3: 3 };
+      const studentRows = msAll
+        .filter((m) => m.student_id === student.id)
+        .sort(
+          (a, b) =>
+            b.session.localeCompare(a.session) ||
+            (termOrder[a.term] ?? 9) - (termOrder[b.term] ?? 9)
+        );
+
+      // Push single-term marksheets with cohort rank (no classmate PII exposed)
+      for (const m of studentRows) {
+        const cohort = msAll
+          .filter(
+            (x) =>
+              x.group_id === m.group_id &&
+              x.session === m.session &&
+              x.term === m.term
+          )
+          .map((x) => ({
+            student_id: x.student_id,
+            total: Number(x.total_obtained) || 0,
+            pct: Number(x.percentage) || 0,
+          }));
+        const entries = Array.isArray(m.entries)
+          ? (m.entries as Array<{ subject?: string; maxMarks?: number; obtained?: number }>).map(
+              (e) => ({
+                subject: String(e.subject ?? ""),
+                maxMarks: Number(e.maxMarks) || 100,
+                obtained: Number(e.obtained) || 0,
+              })
+            )
+          : [];
+        marksheets.push({
+          id: m.id,
+          groupId: m.group_id,
+          groupName: groupMap.get(m.group_id) ?? "Batch",
+          session: m.session,
+          term: m.term,
+          entries,
+          totalObtained: Number(m.total_obtained) || 0,
+          totalMax: Number(m.total_max) || 0,
+          percentage: Number(m.percentage) || 0,
+          grade: m.grade,
+          rank: rankOf(cohort, student.id),
+          remarks: m.remarks,
+          updatedAt: m.updated_at,
+        });
+      }
+
+      // Auto-calculate Final marksheet for any (group_id, session) with all 3 terms saved
+      const gsKeys = Array.from(
+        new Set(studentRows.map((m) => `${m.group_id}::${m.session}`))
+      );
+      for (const key of gsKeys) {
+        const [gId, sess] = key.split("::");
+        const t1 = studentRows.find((m) => m.group_id === gId && m.session === sess && m.term === "term1");
+        const t2 = studentRows.find((m) => m.group_id === gId && m.session === sess && m.term === "term2");
+        const t3 = studentRows.find((m) => m.group_id === gId && m.session === sess && m.term === "term3");
+        if (!t1 || !t2 || !t3) continue;
+
+        const subjMap = new Map<
+          string,
+          { subject: string; term1: number; term2: number; term3: number; maxMarks: number }
+        >();
+        const merge = (rec: typeof t1, tk: "term1" | "term2" | "term3") => {
+          const list = Array.isArray(rec.entries)
+            ? (rec.entries as Array<{ subject?: string; maxMarks?: number; obtained?: number }>)
+            : [];
+          for (const e of list) {
+            const name = String(e.subject ?? "").trim();
+            if (!name) continue;
+            const k = name.toLowerCase();
+            const cur = subjMap.get(k) ?? { subject: name, term1: 0, term2: 0, term3: 0, maxMarks: 0 };
+            cur[tk] += Number(e.obtained) || 0;
+            cur.maxMarks += Number(e.maxMarks) || 0;
+            subjMap.set(k, cur);
+          }
+        };
+        merge(t1, "term1");
+        merge(t2, "term2");
+        merge(t3, "term3");
+
+        const entries = Array.from(subjMap.values()).map((e) => ({
+          ...e,
+          obtained: e.term1 + e.term2 + e.term3,
+        }));
+        const totalObtained = entries.reduce((s, e) => s + e.obtained, 0);
+        const totalMax = entries.reduce((s, e) => s + e.maxMarks, 0);
+        const pct = totalMax > 0 ? Math.round((totalObtained / totalMax) * 1000) / 10 : 0;
+
+        // Final cohort rank across students who have all 3 terms saved
+        const byStudent = new Map<string, { terms: Set<string>; total: number; max: number }>();
+        msAll
+          .filter((x) => x.group_id === gId && x.session === sess)
+          .forEach((x) => {
+            const b = byStudent.get(x.student_id) ?? { terms: new Set(), total: 0, max: 0 };
+            b.terms.add(x.term);
+            b.total += Number(x.total_obtained) || 0;
+            b.max += Number(x.total_max) || 0;
+            byStudent.set(x.student_id, b);
+          });
+        const finalCohort = Array.from(byStudent.entries())
+          .filter(([, v]) => v.terms.size === 3)
+          .map(([sid, v]) => ({
+            student_id: sid,
+            total: v.total,
+            pct: v.max > 0 ? Math.round((v.total / v.max) * 1000) / 10 : 0,
+          }));
+
+        marksheets.unshift({
+          id: `final-${gId}-${sess}`,
+          groupId: gId,
+          groupName: groupMap.get(gId) ?? "Batch",
+          session: sess,
+          term: "final",
+          entries,
+          totalObtained,
+          totalMax,
+          percentage: pct,
+          grade: gradeOf(pct),
+          rank: rankOf(finalCohort, student.id),
+          remarks: null,
+          updatedAt: t3.updated_at,
+        });
+      }
+    }
+  }
+
   return {
     status: "ok",
     data: {
@@ -549,6 +735,7 @@ export async function loadPortalByToken(
       testMarks,
       routines,
       notices,
+      marksheets,
     },
   };
 }

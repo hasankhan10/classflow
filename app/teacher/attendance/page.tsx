@@ -58,10 +58,33 @@ function TeacherAttendanceContent() {
   const activeGroupId =
     groups.some((g) => g.id === groupId) ? groupId : groups[0]?.id ?? "";
 
-  const groupStudents = React.useMemo(
-    () => (activeGroupId ? getStudentsInGroup(activeGroupId) : []),
-    [activeGroupId, getStudentsInGroup]
-  );
+  const [ranks, setRanks] = React.useState<Record<string, number>>({});
+  React.useEffect(() => {
+    if (!activeGroupId) return;
+    let cancelled = false;
+    fetch(`/api/attendance/ranks?groupId=${encodeURIComponent(activeGroupId)}`)
+      .then((r) => (r.ok ? r.json() : { ranks: {} }))
+      .then((d) => {
+        if (!cancelled) setRanks((d.ranks ?? {}) as Record<string, number>);
+      })
+      .catch(() => {
+        if (!cancelled) setRanks({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGroupId]);
+
+  const groupStudents = React.useMemo(() => {
+    if (!activeGroupId) return [];
+    const list = getStudentsInGroup(activeGroupId);
+    return [...list].sort((a, b) => {
+      const ra = ranks[`${activeGroupId}:${a.id}`] ?? Number.MAX_SAFE_INTEGER;
+      const rb = ranks[`${activeGroupId}:${b.id}`] ?? Number.MAX_SAFE_INTEGER;
+      if (ra !== rb) return ra - rb;
+      return a.fullName.localeCompare(b.fullName);
+    });
+  }, [activeGroupId, getStudentsInGroup, ranks]);
 
   // Track user overrides relative to saved/default state so switching date/group resets cleanly
   const [overrides, setOverrides] = React.useState<
@@ -257,8 +280,15 @@ function TeacherAttendanceContent() {
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-foreground">
-                        {student.fullName}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {ranks[`${activeGroupId}:${student.id}`] && (
+                          <Badge variant="outline" className="font-mono text-[10px] font-bold shrink-0 px-1.5">
+                            #{ranks[`${activeGroupId}:${student.id}`]}
+                          </Badge>
+                        )}
+                        <span className="truncate text-sm font-semibold text-foreground">
+                          {student.fullName}
+                        </span>
                       </div>
                       <div className="truncate text-[11px] text-muted-foreground tabular-nums">
                         {student.admissionNo} •{" "}
@@ -385,6 +415,11 @@ function TeacherAttendanceContent() {
                   return (
                     <tr key={student.id}>
                       <td className="sticky left-0 z-10 bg-surface px-4 py-3 font-medium text-foreground whitespace-nowrap">
+                        {ranks[`${activeGroupId}:${student.id}`] && (
+                          <span className="mr-1.5 font-mono text-[10px] font-bold text-muted-foreground">
+                            #{ranks[`${activeGroupId}:${student.id}`]}
+                          </span>
+                        )}
                         {student.fullName}
                       </td>
                       {monthDates.map((d, idx) => {

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { computeFinalExamRanks } from "@/lib/admin/exam-ranks";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/supabase/env";
 
 export async function GET(request: Request) {
   if (!isSupabaseConfigured() || !isServiceRoleConfigured()) {
-    return NextResponse.json({ records: [], groups: [], students: [] });
+    return NextResponse.json({ records: [], groups: [], students: [], ranks: {} });
   }
 
   const supabase = await createClient();
@@ -44,10 +45,11 @@ export async function GET(request: Request) {
   if (groupId && groupId !== "all") attQuery = attQuery.eq("group_id", groupId);
   if (date) attQuery = attQuery.eq("date", date);
 
-  const [attRes, groupsRes, studentsRes] = await Promise.all([
+  const [attRes, groupsRes, studentsRes, ranks] = await Promise.all([
     attQuery,
     admin.from("learning_groups").select("id, name").order("name"),
     admin.from("students").select("id, full_name, admission_no, phone, guardian_name, guardian_phone"),
+    computeFinalExamRanks(admin, groupId && groupId !== "all" ? [groupId] : undefined),
   ]);
 
   if (attRes.error) {
@@ -58,5 +60,6 @@ export async function GET(request: Request) {
     records: attRes.data ?? [],
     groups: groupsRes.data ?? [],
     students: studentsRes.data ?? [],
+    ranks,
   });
 }

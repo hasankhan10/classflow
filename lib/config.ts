@@ -358,6 +358,22 @@ export function getNavItems(config: InstituteConfig, role: UserRole): NavItem[] 
         roles: ["admin"],
       },
       {
+        id: "admin-id-maker",
+        href: "/admin/id-maker",
+        label: "ID Maker",
+        icon: "faculty",
+        group: "operations",
+        roles: ["admin"],
+      },
+      {
+        id: "admin-certificates",
+        href: "/admin/certificates",
+        label: "Certificates",
+        icon: "tests",
+        group: "operations",
+        roles: ["admin"],
+      },
+      {
         id: "enquiries",
         href: "/enquiries",
         label: t.enquiries,

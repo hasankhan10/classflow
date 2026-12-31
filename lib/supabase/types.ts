@@ -545,6 +545,49 @@ export interface Database {
         };
         Relationships: [];
       };
+      marksheets: {
+        Row: {
+          id: string;
+          student_id: string;
+          group_id: string;
+          session: string;
+          term: "term1" | "term2" | "term3";
+          entries: Json;
+          total_obtained: number;
+          total_max: number;
+          percentage: number;
+          grade: string;
+          remarks: string | null;
+          created_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          group_id: string;
+          session: string;
+          term: "term1" | "term2" | "term3";
+          entries?: Json;
+          total_obtained?: number;
+          total_max?: number;
+          percentage?: number;
+          grade?: string;
+          remarks?: string | null;
+          created_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          entries?: Json;
+          total_obtained?: number;
+          total_max?: number;
+          percentage?: number;
+          grade?: string;
+          remarks?: string | null;
+          created_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

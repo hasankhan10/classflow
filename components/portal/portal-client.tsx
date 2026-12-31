@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
+import { jsPDF } from "jspdf";
 import {
+  Award,
   BookOpen,
   Calendar,
   CalendarClock,
@@ -17,6 +19,7 @@ import {
   QrCode,
   ShieldCheck,
   Sun,
+  Trophy,
   UserCheck,
 } from "lucide-react";
 import type { PortalPayload } from "@/lib/supabase/portal";
@@ -43,6 +46,9 @@ export function PortalClient({ data }: { data: PortalPayload }) {
   const { theme, setTheme } = useTheme();
   const [tab, setTab] = React.useState<PortalTab>("overview");
   const [upiModalOpen, setUpiModalOpen] = React.useState(false);
+  const [activeMarksheet, setActiveMarksheet] = React.useState<
+    PortalPayload["marksheets"][number] | null
+  >(null);
 
   const mounted = React.useSyncExternalStore(
     () => () => {},
@@ -57,8 +63,117 @@ export function PortalClient({ data }: { data: PortalPayload }) {
     Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
   }, [data.institute.themeColor]);
 
-  const { institute, student, groups, fees, attendance, payments, homework, testMarks, routines, notices } =
+  const { institute, student, groups, fees, attendance, payments, homework, testMarks, routines, notices, marksheets } =
     data;
+
+  const TERM_LABELS: Record<PortalPayload["marksheets"][number]["term"], string> = {
+    term1: "1st Term Exam",
+    term2: "2nd Term Exam",
+    term3: "3rd Term Exam",
+    final: "Final Consolidated Marksheet",
+  };
+
+  const handleDownloadMarksheetPdf = (ms: PortalPayload["marksheets"][number]) => {
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const hex = (institute.themeColor || "#4F46E5").replace("#", "");
+    const r = hex.length === 6 ? parseInt(hex.slice(0, 2), 16) : 79;
+    const g = hex.length === 6 ? parseInt(hex.slice(2, 4), 16) : 70;
+    const b = hex.length === 6 ? parseInt(hex.slice(4, 6), 16) : 229;
+
+    doc.setDrawColor(r, g, b);
+    doc.setLineWidth(0.8);
+    doc.rect(10, 10, 190, 277);
+    doc.setLineWidth(0.2);
+    doc.rect(12, 12, 186, 273);
+
+    doc.setFillColor(r, g, b);
+    doc.rect(12, 12, 186, 28, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.text(institute.instituteName.toUpperCase(), 105, 24, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(`${TERM_LABELS[ms.term]}  •  Session ${ms.session}`, 105, 32, { align: "center" });
+
+    doc.setTextColor(24, 24, 27);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text("Student:", 20, 52);
+    doc.setFont("helvetica", "normal");
+    doc.text(student.fullName, 44, 52);
+    doc.setFont("helvetica", "bold");
+    doc.text("ID:", 128, 52);
+    doc.setFont("helvetica", "normal");
+    doc.text(student.admissionNo || "—", 140, 52);
+    doc.setFont("helvetica", "bold");
+    doc.text("Batch:", 20, 60);
+    doc.setFont("helvetica", "normal");
+    doc.text(ms.groupName, 44, 60);
+    doc.setFont("helvetica", "bold");
+    doc.text("Rank:", 128, 60);
+    doc.setFont("helvetica", "normal");
+    doc.text(ms.rank ? `#${ms.rank}` : "—", 140, 60);
+
+    let y = 74;
+    doc.setFillColor(244, 244, 245);
+    doc.rect(18, y - 6, 174, 9, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text("Subject", 22, y);
+    if (ms.term === "final") {
+      doc.text("T1", 92, y, { align: "right" });
+      doc.text("T2", 108, y, { align: "right" });
+      doc.text("T3", 124, y, { align: "right" });
+      doc.text("Total", 148, y, { align: "right" });
+    } else {
+      doc.text("Max", 112, y, { align: "right" });
+      doc.text("Obtained", 145, y, { align: "right" });
+    }
+    doc.text("%", 168, y, { align: "right" });
+    doc.text("Grade", 186, y, { align: "right" });
+
+    y += 9;
+    doc.setFont("helvetica", "normal");
+    ms.entries.forEach((e) => {
+      const pct = e.maxMarks > 0 ? Math.round((e.obtained / e.maxMarks) * 1000) / 10 : 0;
+      const gr = pct >= 91 ? "A1" : pct >= 81 ? "A2" : pct >= 71 ? "B1" : pct >= 61 ? "B2" : pct >= 51 ? "C1" : pct >= 41 ? "C2" : pct >= 33 ? "D" : "E";
+      doc.text(e.subject || "—", 22, y);
+      if (ms.term === "final") {
+        doc.text(String(e.term1 ?? 0), 92, y, { align: "right" });
+        doc.text(String(e.term2 ?? 0), 108, y, { align: "right" });
+        doc.text(String(e.term3 ?? 0), 124, y, { align: "right" });
+        doc.text(`${e.obtained}/${e.maxMarks}`, 148, y, { align: "right" });
+      } else {
+        doc.text(String(e.maxMarks), 112, y, { align: "right" });
+        doc.text(String(e.obtained), 145, y, { align: "right" });
+      }
+      doc.text(`${pct}%`, 168, y, { align: "right" });
+      doc.text(gr, 186, y, { align: "right" });
+      doc.setDrawColor(228, 228, 231);
+      doc.line(18, y + 3, 192, y + 3);
+      y += 9;
+    });
+
+    y += 6;
+    doc.setFillColor(244, 244, 245);
+    doc.rect(18, y, 174, 18, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text(`Total: ${ms.totalObtained} / ${ms.totalMax}`, 24, y + 11);
+    doc.text(`Percentage: ${ms.percentage}%`, 88, y + 11);
+    doc.text(`Grade: ${ms.grade}`, 140, y + 11);
+    doc.text(ms.percentage >= 33 ? "PASS" : "IMPROVE", 186, y + 11, { align: "right" });
+    if (ms.remarks) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      doc.text(`Remarks: ${ms.remarks}`, 20, y + 30);
+    }
+
+    const safe = student.fullName.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+    doc.save(`marksheet-${ms.term}-${safe}.pdf`);
+    toast.success("Marksheet PDF downloaded");
+  };
 
   // SVG Attendance Progress Ring geometry
   const ringRadius = 38;
@@ -435,6 +550,89 @@ export function PortalClient({ data }: { data: PortalPayload }) {
         {/* TAB 3: Homework & Marks */}
         {tab === "academics" && (
           <div className="space-y-5">
+            {/* Term Exam Marksheets */}
+            <section className="space-y-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-0.5">
+                Term Exam Marksheets
+              </h2>
+              {marksheets.length === 0 ? (
+                <EmptyState
+                  icon={Award}
+                  title="No marksheets published yet"
+                  description="1st, 2nd, 3rd term and Final consolidated marksheets will appear here once saved."
+                />
+              ) : (
+                marksheets.map((ms) => (
+                  <Card
+                    key={ms.id}
+                    className={cn(
+                      ms.term === "final" && "border-brand/40 bg-brand-soft/30"
+                    )}
+                  >
+                    <CardContent className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                            {ms.term === "final" && (
+                              <Trophy className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                            )}
+                            <span className="truncate">{TERM_LABELS[ms.term]}</span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {ms.groupName} • Session {ms.session}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {ms.rank && (
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              Rank #{ms.rank}
+                            </Badge>
+                          )}
+                          <Badge
+                            variant={
+                              ms.percentage >= 75
+                                ? "success"
+                                : ms.percentage >= 50
+                                ? "warning"
+                                : "destructive"
+                            }
+                            className="tabular-nums"
+                          >
+                            {ms.percentage}%
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs tabular-nums">
+                        <span className="text-muted-foreground">
+                          Total: <span className="font-semibold text-foreground">{ms.totalObtained} / {ms.totalMax}</span> • Grade <span className="font-semibold text-foreground">{ms.grade}</span>
+                        </span>
+                        <div className="flex gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px]"
+                            onClick={() => setActiveMarksheet(ms)}
+                          >
+                            View
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px]"
+                            onClick={() => handleDownloadMarksheetPdf(ms)}
+                          >
+                            <Download className="h-3 w-3" />
+                            PDF
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </section>
+
             {/* Test Scorecards */}
             <section className="space-y-2.5">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-0.5">
@@ -696,6 +894,85 @@ export function PortalClient({ data }: { data: PortalPayload }) {
           })}
         </div>
       </nav>
+
+      {/* Marksheet Detail Dialog */}
+      <Dialog
+        open={Boolean(activeMarksheet)}
+        onOpenChange={(open) => !open && setActiveMarksheet(null)}
+      >
+        <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
+          {activeMarksheet && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{TERM_LABELS[activeMarksheet.term]}</DialogTitle>
+                <DialogDescription>
+                  {activeMarksheet.groupName} • Session {activeMarksheet.session}
+                  {activeMarksheet.rank ? ` • Rank #${activeMarksheet.rank}` : ""}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="border-y border-border text-[10px] uppercase text-muted-foreground">
+                      <th className="py-2 text-left">Subject</th>
+                      {activeMarksheet.term === "final" ? (
+                        <>
+                          <th className="py-2 text-right px-1">T1</th>
+                          <th className="py-2 text-right px-1">T2</th>
+                          <th className="py-2 text-right px-1">T3</th>
+                        </>
+                      ) : (
+                        <th className="py-2 text-right px-1">Max</th>
+                      )}
+                      <th className="py-2 text-right">Marks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70 tabular-nums">
+                    {activeMarksheet.entries.map((e, idx) => (
+                      <tr key={idx}>
+                        <td className="py-2 font-medium">{e.subject}</td>
+                        {activeMarksheet.term === "final" ? (
+                          <>
+                            <td className="py-2 text-right px-1">{e.term1 ?? 0}</td>
+                            <td className="py-2 text-right px-1">{e.term2 ?? 0}</td>
+                            <td className="py-2 text-right px-1">{e.term3 ?? 0}</td>
+                          </>
+                        ) : (
+                          <td className="py-2 text-right px-1">{e.maxMarks}</td>
+                        )}
+                        <td className="py-2 text-right font-semibold">
+                          {e.obtained}
+                          {activeMarksheet.term === "final" ? `/${e.maxMarks}` : ""}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2.5 text-xs tabular-nums">
+                <span>
+                  Total: <strong>{activeMarksheet.totalObtained}/{activeMarksheet.totalMax}</strong>
+                </span>
+                <span>
+                  <strong>{activeMarksheet.percentage}%</strong> ({activeMarksheet.grade})
+                </span>
+              </div>
+              {activeMarksheet.remarks && (
+                <p className="text-xs text-muted-foreground">
+                  Remarks: {activeMarksheet.remarks}
+                </p>
+              )}
+              <Button
+                className="w-full"
+                onClick={() => handleDownloadMarksheetPdf(activeMarksheet)}
+              >
+                <Download className="h-4 w-4" />
+                Download PDF
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Dynamic UPI QR Payment Modal */}
       <Dialog open={upiModalOpen} onOpenChange={setUpiModalOpen}>
