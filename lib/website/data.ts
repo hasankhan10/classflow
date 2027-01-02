@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { cacheLife, cacheTag } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isServiceRoleConfigured } from "@/lib/supabase/env";
 import { getTerminology, type InstituteMode, type Terminology } from "@/lib/config";
@@ -70,10 +69,6 @@ function getFallbackSiteData(): PublicSiteData {
  * expenses, or staff accounts.
  */
 async function fetchPublicSiteDataRaw(): Promise<PublicSiteData> {
-  "use cache";
-  cacheTag("public-site");
-  cacheLife("minutes");
-
   if (!isServiceRoleConfigured()) {
     return getFallbackSiteData();
   }
